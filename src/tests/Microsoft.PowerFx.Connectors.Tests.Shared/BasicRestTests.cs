@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.PowerFx.Connectors;
 using Microsoft.PowerFx.Connectors.Tests;
 using Microsoft.PowerFx.Core.Tests;
+using Microsoft.PowerFx.Types;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -99,6 +100,31 @@ namespace Microsoft.PowerFx.Tests
         {
             AllowsSideEffects = true,
         };
+
+        // A text/html response (e.g. OneNote "Get page content") carries a raw, non-JSON string
+        // body. The operation's return type resolves to String, but the body must be returned
+        // verbatim rather than JSON-parsed — FromJson would otherwise fail on the leading '<'
+        // ("JsonReaderException '<' is an invalid start of a value").
+        [Fact]
+        public async Task GetTextHtmlContent_ReturnsRawString()
+        {
+            using var testConnector = new LoggingTestServer(@"Swagger\TestTextHtml.json", _output);
+            var apiDoc = testConnector._apiDocument;
+            var config = new PowerFxConfig();
+            using var httpClient = new HttpClient(testConnector) { BaseAddress = _fakeBaseAddress };
+            config.AddActionConnector("Test", apiDoc, new ConsoleLogger(_output));
+
+            var engine = new RecalcEngine(config);
+            var runtimeConfig = new RuntimeConfig().AddRuntimeContext(new TestConnectorRuntimeContext("Test", httpClient, console: _output));
+
+            const string html = "<html lang=\"en\"><body><p>hello &amp; <b>world</b></p></body></html>";
+            testConnector.SetResponse(html, contentType: "text/html");
+
+            var result = await engine.EvalAsync("Test.GetContent()", CancellationToken.None, runtimeConfig: runtimeConfig);
+
+            var sv = Assert.IsType<StringValue>(result);
+            Assert.Equal(html, sv.Value);
+        }
 
         // Invoking a connector with a null client throws a InvalidOperationException exception.
         [Fact]

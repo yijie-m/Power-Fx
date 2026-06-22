@@ -512,6 +512,20 @@ namespace Microsoft.PowerFx.Connectors
                     typeToUse = returnTypeOverride;
                 }
 
+                // A text/html response carries a raw (non-JSON) string body, e.g. the OneNote
+                // "Get page content" operation (produces: text/html, schema: { type: string }).
+                // GetConnectorReturnType maps text/html to a String return type, but the body is
+                // a raw document; running it through FromJson fails with
+                // "'<' is an invalid start of a value". When the resolved type is a string and
+                // the response media type is text/html, return the body verbatim instead.
+                if (!_returnRawResults &&
+                    !string.IsNullOrWhiteSpace(text) &&
+                    typeToUse is StringType &&
+                    string.Equals(response?.Content?.Headers?.ContentType?.MediaType, OpenApiExtensions.ContentType_TextHtml, StringComparison.OrdinalIgnoreCase))
+                {
+                    return FormulaValue.New(text);
+                }
+
                 return string.IsNullOrWhiteSpace(text)
                     ? FormulaValue.NewBlank(typeToUse)
                     : _returnRawResults

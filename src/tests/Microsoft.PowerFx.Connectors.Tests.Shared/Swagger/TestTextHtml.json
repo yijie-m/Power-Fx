@@ -1,0 +1,31 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "Text/Html test connector",
+    "description": "Minimal connector with an operation that returns a text/html (non-JSON) string body, modeled on OneNote 'Get page content'.",
+    "version": "1.0"
+  },
+  "host": "localhost:5000",
+  "basePath": "/",
+  "schemes": [ "http" ],
+  "paths": {
+    "/content": {
+      "get": {
+        "operationId": "GetContent",
+        "summary": "Get HTML content",
+        "description": "Returns raw HTML page content (text/html).",
+        "consumes": [],
+        "produces": [ "text/html" ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "type": "string",
+              "description": "The page HTML content"
+            }
+          }
+        }
+      }
+    }
+  }
+}
